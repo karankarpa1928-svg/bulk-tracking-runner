@@ -141,10 +141,17 @@ async function run() {
   // ---------- SEND TO APPS SCRIPT ----------
   if (collectedRows.length) {
     console.log(`📤 Sending ${collectedRows.length} rows to Apps Script`);
-    await axios.post(APPS_SCRIPT_URL, {
-  rows: collectedRows,
-  failedOrders: failedOrders
-});
+    await axios.post(
+  APPS_SCRIPT_URL,
+  {
+    rows: collectedRows,
+    failedOrders: failedOrders
+  },
+  {
+    maxRedirects: 0,
+    validateStatus: status => status >= 200 && status < 400
+  }
+);
   } else {
     console.log("ℹ️ No rows to send");
   }
