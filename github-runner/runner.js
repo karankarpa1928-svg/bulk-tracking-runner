@@ -15,6 +15,9 @@ const axios = require("axios");
 const SHEET_ID = "1g8bxorpSd56EB72QKhkLiTjgTeKluiYH6JESot06tz8";
 const INPUT_SHEET = "ORDER_INPUT";
 
+const FAILED_SHEET = "FAILED_ORDERS"; // change to your failure tab's exact name
+const MAX_FAILS = 10;
+
 const DOLE_URL = "https://dole.my.salesforce-sites.com/truckerinfo";
 const TIMEOUT = 45000;
 
@@ -59,6 +62,21 @@ async function run() {
   const collectedRows = [];
   const failedOrders = [];
 
+
+    // ---------- FAILURE COUNTS ----------
+  const failedSheet = doc.sheetsByTitle[FAILED_SHEET];
+  if (!failedSheet) {
+    throw new Error(`❌ ${FAILED_SHEET} sheet not found`);
+  }
+
+  const failCounts = {};
+  for (const r of await failedSheet.getRows()) {
+    const id = String(r.get("Order Number") || "").trim();
+    if (!id) continue;
+    failCounts[id] = (failCounts[id] || 0) + (Number(r.get("Failed Count")) || 0);
+  }
+
+
   // ---------- PUPPETEER ----------
   const browser = await puppeteer.launch({
     headless: "new",
@@ -70,6 +88,12 @@ async function run() {
   for (const row of rows) {
     const orderId = row.get("Order_ID");
     if (!orderId) continue;
+
+        const fails = failCounts[String(orderId).trim()] || 0;
+    if (fails > MAX_FAILS) {
+      console.log(`⏭️ Skipping ${orderId}: failed ${fails} times`);
+      continue;
+    }
 
     console.log(`🔍 Processing Order ${orderId}`);
 
